@@ -1,0 +1,12 @@
+# Ignored: environment, raw data, scratch experiments
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+
+# Competition data (downloaded from Kaggle, never committed)
+cpe342-kaggle-main/
+*.zip
+
+# Scratch / exploratory scripts (not part of the deliverable)
+scratch/
