@@ -131,7 +131,7 @@ per-fold thresholds. Test predictions are 37.41 % positive versus 37.42 % OOF â€
 | Date | File | Commit | OOF macro-Fâ‚‚ | Notes |
 |---|---|---|---|---|
 | 2026-11-13 | `Deliverable/submission.csv` | `dcba30f` | 0.78122 | first full run (30 features, 4-member stack) |
-| 2026-11-13 | `Deliverable/submission.csv` | `PENDING` | 0.78124 | feature selection + self-training + exact threshold |
+| 2026-11-13 | `Deliverable/submission.csv` | `8cacf3e` | 0.78124 | feature selection + self-training + exact threshold |
 
 Convention: every time a submission is produced, add a row with the **commit that contains that exact file**
 (`git log --oneline -- Deliverable/submission.csv`) so any leaderboard score traces back to code + data.
