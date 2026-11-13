@@ -123,7 +123,7 @@ which confirms the OOF-calibrated threshold is behaving on the test matrix.
 
 | Date | File | Commit | OOF macro-F₂ | Notes |
 |---|---|---|---|---|
-| 2026-11-13 | `Deliverable/submission.csv` | `TBD-on-commit` | ≈0.7805 | task1 only; other task columns intentionally blank |
+| 2026-11-13 | `Deliverable/submission.csv` | `dcba30f` | 0.78122 (OOF) | task1 only; other task columns intentionally blank — merge with teammates' task2–5 columns before submitting |
 
 Convention: every time a submission is produced, add a row here with the **commit id that contains that exact file**
 (`git log --oneline -- Deliverable/submission.csv`) so any leaderboard score can be traced back to code + data.
