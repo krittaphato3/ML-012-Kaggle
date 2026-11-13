@@ -4,6 +4,9 @@ Living document for the Task 1 workstream of the **CPE342 Player Intelligence Sy
 (`player-intelligence-system-cpe-342-ml`). Anyone — human or agent — should be able to see **what was tried, what it
 scored, what was adopted, and which commit produced which submission** without re-running anything.
 
+> **Latest committed score — OOF macro-F₂ `0.78124`** (ROC-AUC `0.89306`, PR-AUC `0.83513`, threshold `0.412`)
+> · submission produced by commit `8cacf3e` · branch `task1`.
+
 ---
 
 ## 1. Project layout
