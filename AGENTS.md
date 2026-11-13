@@ -51,7 +51,9 @@ Rules compliance for Task 1: no pretrained models, no external data, no AutoML; 
 | Class balance 59,091 / 31,725 → positive rate 0.349 | value_counts | imbalance is mild; no aggressive resampling needed |
 | Missingness is **MCAR** and label-independent | per-column χ² vs target ≈ 1, identical class means of missing-count | impute / let GBM handle NaN; null-indicators useless |
 | Missing *rates* differ train vs test per column (mask applied separately) | 0.6 % vs 14.4 % on `account_age_days` | harmless, but do not model missingness |
-| Feature values are identically distributed train vs test | adversarial-validation AUC ≈ 0.50, max mean shift 0.02 σ | CV score transfers to leaderboard |
+| Feature **values** are identically distributed train vs test | per-feature KS ≤ 0.011, max mean shift 0.02 σ | no covariate-shift correction needed |
+| Adversarial validation train-vs-test AUC ≈ 0.90 | driven **entirely by which columns are masked** (different masking per split) | nuisance shift, label-independent → ignore; do *not* "fix" with imputation |
+| Median imputation is worse than native NaN | CV AUC 0.8903 vs 0.8917 | keep native NaN handling (LightGBM/XGBoost/CatBoost all support it) |
 | Features are **near-independent** (mean \|ρ\| = 0.018) | correlation matrix | no PCA / dropping collinear columns |
 | Most features are univariately useless (\|AUC−0.5\|<0.01 for ~half) | univariate AUC scan | the label is an **interaction** rule |
 | Best single feature ≈ AUC 0.67 (`reports_received`) vs 0.89 for the full model | §2.3 / §4 | interaction-capable models required |
@@ -85,7 +87,8 @@ Rules compliance for Task 1: no pretrained models, no external data, no AutoML; 
 | 10 | RandomForest 500 | 0.88531 | 0.77488 | keep for diversity |
 | 11 | ExtraTrees 500 | 0.85860 | 0.75250 | mostly dropped by the stack |
 | 12 | Pseudo-labels on 13,184 masked rows (conf ≥ 0.8, weight 0.3) | 0.89204 | 0.78037 | small but positive |
-| 13 | Greedy hill-climb stack (rank space) | **0.89265** | **0.78051** | adopted |
+| 13 | Greedy hill-climb stack (lgbm×2, xgb, cat) | 0.89248 | 0.78106 | adopted |
+| 13b | Stack + pseudo-labelled LGBM member (weights lgbm 1 / xgb 1 / cat 1 / lgbm_pseudo 2) | **0.89278** | **0.78122** | **final** |
 | 14 | Deep (255 leaves) vs shallow (8 leaves) GBM | 0.89066 / 0.89068 | — | capacity is not the bottleneck → **label-noise ceiling** |
 
 **Reading of the results.** Nine very different model families converge on AUC ≈ 0.886–0.892 and macro-F₂ ≈ 0.78.
@@ -93,19 +96,27 @@ Deep and shallow trees tie. A 26-feature interaction set adds nothing. That is t
 noise floor**, not of under-fitting: the remaining errors are cases where the recorded label contradicts the behavioural
 features. Further tuning is expected to buy ≤ 0.001 AUC, so effort is spent on ensembling + threshold calibration instead.
 
-## 6. Results (final, from the executed notebook)
+## 6. Results (final — from the executed notebook, §10)
 
-See the notebook's §10 summary cell for the authoritative numbers of the committed run, and
-`Deliverable/oof_task1.csv` for the per-row evidence.
+Authoritative run: `task1_anticheat.ipynb` executed top-to-bottom (5-fold OOF on 90,816 labelled rows).
 
 | Metric | Value |
 |---|---|
-| OOF ROC-AUC | see notebook §10 (≈ 0.8926) |
-| OOF PR-AUC / AP | see notebook §10 |
-| **OOF macro-F₂ @ tuned threshold** | **see notebook §10 (≈ 0.7805)** |
-| macro-F₂ @ naive 0.5 | see notebook §10 (≈ 0.758) |
+| OOF ROC-AUC | **0.89278** |
+| OOF PR-AUC (average precision) | **0.83465** |
+| **OOF macro-F₂ @ tuned threshold 0.399** | **0.78122** |
+| OOF macro-F₂ @ naive 0.5 | 0.76054 |
+| F₂ legitimate (class 0) | 0.81879 |
+| F₂ cheater (class 1) | 0.74364 |
+| Accuracy / precision / recall at threshold | 0.7919 / 0.6808 / 0.7612 |
 
-> The threshold gain (≈ +0.022 macro-F₂ over 0.5) is free leaderboard score and is the single most important
+Confusion matrix at the operating point: TN 47,770 · FP 11,321 · FN 7,576 · TP 24,149.
+
+Threshold stability: per-fold optima 0.376–0.408 (σ = 0.013); using the single global threshold costs only
+0.0005 macro-F₂ versus per-fold thresholds, so it will transfer. Test predictions are 38.7 % positive versus 39.1 % OOF,
+which confirms the OOF-calibrated threshold is behaving on the test matrix.
+
+> The threshold gain (≈ **+0.021 macro-F₂** over naive 0.5) is free leaderboard score and the single most important
 > post-processing step for this task.
 
 ## 7. Submission ledger

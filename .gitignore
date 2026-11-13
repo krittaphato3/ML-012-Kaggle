@@ -10,3 +10,9 @@ cpe342-kaggle-main/
 
 # Scratch / exploratory scripts (not part of the deliverable)
 scratch/
+
+# Stray artefacts from experiments
+*.npy
+catboost_info/
+tmp*_kernels/
+tmp*.json
