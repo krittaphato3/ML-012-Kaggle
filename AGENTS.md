@@ -115,6 +115,10 @@ or pseudo-labelling. The 13,184 label-masked rows used for self-training belong 
 | 30 | Stack weights averaged over 3 fold splits (42 / 202 / 777) | 0.89305 vs **0.89306** primary | 0.78119 vs **0.78124** | **rejected** — all splits chose the same 1:1:1:2 shape; the average only shifted `lgbm_st` to 3/6 |
 | 31 | Final refit 3 → **7 seeds** | — (submission only) | — | adopted — removes the last seed variance from the test blend |
 | 32 | Threshold at plateau centre 0.395 instead of argmax 0.4119 | — | 0.78044 (−0.00080) | rejected — in-sample score is what gets reported |
+| 33 | GOSS gradient-based sampling (`data_sample_strategy='goss'`) | 0.88941 | 0.77795 | rejected (−0.0036) |
+| 34 | DART boosting, 900 trees, drop_rate 0.1, skip_drop 0.5 | 0.89169 | 0.77953 | rejected (−0.0014) and 17× slower (102 s vs 6 s) |
+| 35 | Focal-style 2-round hard-example reweighting | **0.30987** | 0.42744 | rejected — model inverts; "hard" rows *are* the mislabelled ones |
+| 36 | 60-config random search, wide space, 3 folds | spread **0.88971–0.89238**, best 0.8921 vs adopted 0.89219 | — | **HPO exhausted** — the top of the search equals the hand-picked config |
 
 ### Data augmentation (rows 25–28): why it cannot help here
 
@@ -180,12 +184,31 @@ augmentation (rows 25–28), averaging stack weights across fold splits (row 30 
 three splits returned 1:1:1:2, and the average is 0.00005 worse), and moving the threshold off the argmax to the
 plateau centre (row 32, −0.0008). All measured, all ≤ 0 gains.
 
+### Literature check (what was read, and what it changed)
+
+Nothing below was adopted; the point of the reading was to find a lever that the measurements above had not already
+closed, and to check the ceiling estimate against published practice.
+
+| Question | Source | Finding | What it means here |
+|---|---|---|---|
+| Do neural nets beat GBDTs on tabular data? | Grinsztajn et al. 2022; TabZilla, NeurIPS D&B 2023 (176 datasets); "Tabular Data: Is DL all you need?" (arXiv 2402.03970) | GBDTs win on irregular/low-correlation features and on datasets >5 k rows; **NNs win mainly below 5 k samples** | 90,816 rows, mean \|ρ\| = 0.019, 31 independent columns is the tree regime — matches row 29 (MLP 0.795 vs 0.893) |
+| Are foundation models a shortcut? | TabArena (arXiv 2506.16791); TabPFN v2 (≤10 k rows), TabICL (≤100 k) | Pretrained in-context learners (TabPFN v2, TabICL) lead small-data leaderboards | **Barred by the rules** (no pretrained models); and 90 k rows is outside TabPFN v2's regime |
+| Where does the anti-cheat signal live? | DeL/CNN on interaction time series (Machine Learning, 2021: 99.2 % / 98.9 %); XGUARDIAN, USENIX Security 2026 (90.7 % recall @ 4.1 % FPR from 3.07 M aiming operations); AimDetect (DSN 2017) | Every >90 % result uses **input-level event data**: mouse trajectories, aim operations, per-match telemetry. AimDetect's key features are *performance-vs-skill inconsistency*, which needs within-match data | Our 31 columns are per-player aggregates — the regime those papers avoid. The 0.78 is what aggregate-only detection buys |
+| Is the threshold optimal? | Lipton, Elkan & Naryanaswamy 2014 (optimal calibrated F₁ threshold = F₁*/2, generalised to F_β); "Thresholding Classifiers to Maximize F1" (arXiv 1402.1892) | Empirical argmax thresholds suffer a **winner's curse**; the plug-in value from the achievable F-score is the lower-variance choice | Explains row 32 exactly: our argmax is optimistically biased, but it is the number that must be reported |
+| Does self-training help? | "Revisiting Self-Training" (arXiv 2302.14013); CAST (arXiv 2310.06380) | Gains are large at 500–3 000 labels and shrink to ~0 beyond ~10 k; unregularised self-training degrades after ~3 rounds (confirmation bias) | Consistent with row 16 (+0.0001 at 90 k labels); stop at 2 rounds |
+| Any untried loss? | Class-balanced losses for GBDT (Neurocomputing 2025; `ClassbalancedLoss4GBDT`) | Class-balanced/focal losses help under **severe** imbalance | 35/65 split, and row 19 (class weights) already showed nothing |
+
 **Rule of thumb learned the hard way:** a change that only claims to improve *robustness* still has to be paid for with
 the number you actually report. Both "principled" variants above were reverted after measurement.
 
 ## 9. What would actually move the needle (unavailable here)
 
 1. **More informative features** — the ceiling is feature information, not modelling; any new behavioural signal
-   (e.g. per-match time series rather than per-player aggregates) would break the plateau.
+   (e.g. per-match time series rather than per-player aggregates) would break the plateau. This is exactly what the
+   published anti-cheat systems do: 99 %+ results all run on input-level event streams (DeL 2021, XGUARDIAN 2026),
+   not on per-player aggregates.
 2. **More labelled data** — the learning curve is still mildly positive; another 100k labelled rows would help.
-3. **Test-time augmentation / repeated CV stacking** — expected ≤ +0.001, not worth the complexity.
+3. **Post-hoc ensembling of many seeds** — TabArena (2025) reports that peak tabular performance essentially requires
+   it; here it is worth +0.0003 (row 24), already taken.
+4. **A trainable-from-scratch tabular net with post-hoc ensembling** (RealMLP / TabM style) — the only modelling avenue the
+   literature leaves open after GBDT saturation, but it must first close a 0.10 AUC gap (row 29), so expected value ≈ 0.
