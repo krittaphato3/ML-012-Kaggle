@@ -1,5 +1,6 @@
 # Ignored: environment, raw data, scratch experiments
 .venv/
+venv/
 .ipynb_checkpoints/
 __pycache__/
 *.pyc
@@ -8,11 +9,11 @@ __pycache__/
 cpe342-kaggle-main/
 *.zip
 
-# Scratch / exploratory scripts (not part of the deliverable)
+# Scratch / exploratory scripts and cache files (not part of the deliverable)
 scratch/
-
-# Stray artefacts from experiments
 *.npy
+*.npz
+*.pkl
 catboost_info/
 tmp*_kernels/
 tmp*.json
