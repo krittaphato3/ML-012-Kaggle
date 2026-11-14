@@ -97,6 +97,25 @@ or pseudo-labelling. The 13,184 label-masked rows used for self-training belong 
 | 19 | Class weighting (`scale_pos_weight` 1.3 / 1.7) | 0.89214 / 0.89207 | 0.78061 / 0.78083 | no gain |
 | 20 | Hill-climb optimising macro-F₂ directly instead of AUC | same solution | same | objective does not matter here |
 | 21 | Capacity diagnostic: 127 leaves, 1,500 trees | train 1.00000 / val 0.88812 | — | **ceiling is the data, not the model** |
+| 22 | Bias–variance table, same folds (4 / 31 / 255 leaves) | val **0.8813 / 0.8903 / 0.8872** | — | validation peaks at the current capacity: not underfit, not overfit |
+| 23 | Irreducible-error estimate from calibrated scores | mean(min(p,1−p)) = **0.2034** → accuracy ceiling 0.7966 vs achieved 0.7955 | best possible ≈ **0.7812** | error is ambiguity, not model |
+| 24 | Seed variance: 5 LightGBM seeds averaged | 0.89205 → 0.89233 (**+0.00028**) | — | total variance headroom of the ensemble layer |
+| 25 | Gaussian feature jitter, σ = 0.01 / 0.02 / 0.05 / 0.10 / 0.50 σ_feat | 0.88948 / 0.88907 / 0.88752 / 0.88491 / 0.88297 | 0.77755 / 0.77816 / 0.77572 / 0.77435 / 0.77310 | **rejected** — monotone degradation |
+| 26 | Feature dropout→NaN 10 % / swap-noise 10 % / mixup α=0.4 | 0.89035 / 0.88947 / 0.88587 | 0.77811 / 0.77718 / 0.77372 | rejected |
+| 27 | SMOTE minority→1:1 / test-time augmentation (σ=0.05, ×5) | 0.88426 / **0.86428** | 0.77014 / 0.76185 | rejected — worst offenders |
+| 28 | Jitter with boundary-based sample weighting, all-NaN duplicate rows | 0.88931 / 0.88960 | 0.77752 / 0.77670 | rejected |
+| 29 | Deep nets, quantile-transformed 18 features, label smoothing, 5-fold | MLP 512-256-128 α=1e-4 **0.79457** | 0.70322 | rejected — 0.10 AUC below trees |
+
+### Data augmentation (rows 25–28): why it cannot help here
+
+Augmentation is a *variance* device: it adds no information, it only shrinks model variance. The variance that is
+actually left in this model was **measured, not guessed**: averaging 5 seeds of the same LightGBM moves OOF AUC from
+0.89205 to 0.89233, i.e. **+0.00028** — the whole prize. Every augmentation tested costs more in bias than it returns
+in variance, because the label function is a set of sharp thresholds: a jittered copy of a player standing next to a
+threshold gets the same label but a feature value that contradicts it, which teaches the model to soften exactly the
+boundaries that make it accurate. Test-time augmentation is the clearest proof of that mechanism: −0.026 AUC.
+The one augmentation that is legitimate and does help is self-training on the 13,184 label-masked *train* rows
+(row 16), because those are real observations rather than synthetic ones.
 
 ### Why the score plateaus (the important conclusion)
 
