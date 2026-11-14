@@ -4,13 +4,15 @@ Living document for the Task 1 workstream of the **CPE342 Player Intelligence Sy
 (`player-intelligence-system-cpe-342-ml`). Anyone — human or agent — should be able to see **what was tried, what it
 scored, what was adopted, and which commit produced which submission** without re-running anything.
 
-> **Latest committed score — OOF macro-F₂ `0.78124`** (ROC-AUC `0.89306`, PR-AUC `0.83513`, threshold `0.412`)
+> **Latest committed score — OOF macro-F₂ `0.78138`** (ROC-AUC `0.89313`, PR-AUC `0.83529`, threshold `0.395`)
 > · branch `task1`.
 >
+> The stack now contains two **focal-loss members** trained with an exact custom objective (§3.3):
+> `xgb` 1, `cat` 1, `focal_a35` 1, `focal_a50` 1, `lgbm_st` 2 in probability space. `focal_a35` is also the best single
+> model in the project (OOF AUC 0.89203, max macro-F₂ 0.78076).
+>
 > Adoption rule for every post-hoc variant (weights, blend space, threshold): it is accepted only if it wins on OOF.
-> Three candidate stacks were measured side by side (§5.1) and the plain primary-split blend won, so the averaging of
-> weights across fold splits is documented as evidence but **not** in the model. The threshold stays on the exact
-> argmax `0.4119`; the 0.050-wide plateau around it is reported, not used.
+> Both the split-averaged weights and the plateau-centre threshold were measured, lost, and rejected.
 
 ---
 
@@ -71,8 +73,10 @@ or pseudo-labelling. The 13,184 label-masked rows used for self-training belong 
 1. Fixed 5-fold `StratifiedKFold(seed=42)` used by **every** model, ablation, stack weight and threshold.
 2. Ablations that decide, not decorate: 26 engineered features (rejected), median imputation (rejected),
    univariate feature selection (**adopted, k=18**).
-3. Model zoo: two LightGBM configurations, XGBoost, CatBoost, RandomForest, ExtraTrees.
-4. Greedy hill-climb stack on OOF predictions (rank vs probability space decided by OOF AUC).
+3. Model zoo: two LightGBM configurations, XGBoost, CatBoost, two **focal-loss LightGBM** members (§3.3, exact custom
+   objective), RandomForest, ExtraTrees.
+4. Greedy hill-climb stack on OOF predictions (rank vs probability space decided by OOF AUC); the member set is
+   whatever the hill-climb selects.
 5. Self-training on the 13,184 label-masked train rows (1 round vs 2 rounds, adopted only if it wins).
 6. Stack weights **compared** across 3 independent fold splits (42 / 202 / 777); the primary-split vector won on OOF and
    is the one in the model. OOF metrics are always reported on split 42.
@@ -115,10 +119,13 @@ or pseudo-labelling. The 13,184 label-masked rows used for self-training belong 
 | 30 | Stack weights averaged over 3 fold splits (42 / 202 / 777) | 0.89305 vs **0.89306** primary | 0.78119 vs **0.78124** | **rejected** — all splits chose the same 1:1:1:2 shape; the average only shifted `lgbm_st` to 3/6 |
 | 31 | Final refit 3 → **7 seeds** | — (submission only) | — | adopted — removes the last seed variance from the test blend |
 | 32 | Threshold at plateau centre 0.395 instead of argmax 0.4119 | — | 0.78044 (−0.00080) | rejected — in-sample score is what gets reported |
-| 33 | GOSS gradient-based sampling (`data_sample_strategy='goss'`) | 0.88941 | 0.77795 | rejected (−0.0036) |
-| 34 | DART boosting, 900 trees, drop_rate 0.1, skip_drop 0.5 | 0.89169 | 0.77953 | rejected (−0.0014) and 17× slower (102 s vs 6 s) |
-| 35 | Focal-style 2-round hard-example reweighting | **0.30987** | 0.42744 | rejected — model inverts; "hard" rows *are* the mislabelled ones |
-| 36 | 60-config random search, wide space, 3 folds | spread **0.88971–0.89238**, best 0.8921 vs adopted 0.89219 | — | **HPO exhausted** — the top of the search equals the hand-picked config |
+| 33 | GOSS gradient sampling, raw 31 / adopted 18 features | 0.88941 / 0.89034 | 0.77795 / 0.77873 | rejected — worse on both feature sets |
+| 34 | DART, 900 trees, drop 0.1, skip_drop 0.5 (raw 31 / 18) | 0.89169 / 0.89191 | 0.77953 / 0.78041 | rejected — below the reference and 17× slower |
+| 35 | Crude focal-style 2-round hard-example reweighting | 0.30987 | 0.42744 | rejected — inverts; superseded by row 36 |
+| 36 | **Proper focal objective** (exact gradient/Hessian, complex-step verified), γ=2, α=0.35 / α=0.50 | **0.89203 / 0.89195** | **0.78076 / 0.78023** | **adopted as two stack members** — best single model in the project |
+| 37 | Focal vs log-loss at an identical 1,000-tree budget | 0.88969 vs 0.88916 | 0.77747 vs 0.77663 | the objective itself is worth +0.0005 AUC; the gain is the loss shape, not the tree count |
+| 38 | 60-config random search, 3 folds, raw 31 / 18 features | best 0.89238 / 0.89264 vs adopted 0.89219 / 0.89250 | — | HPO exhausted on both feature sets (18-feature spread 0.89023–0.89264) |
+| 39 | **5-member stack incl. both focal members** | **0.89313** | **0.78138** | **final** |
 
 ### Data augmentation (rows 25–28): why it cannot help here
 
@@ -144,23 +151,28 @@ sampling noise (a 25,889-row test set has a macro-F₂ standard error of roughly
 
 | Metric | Value |
 |---|---|
-| OOF ROC-AUC | **0.89306** |
-| OOF PR-AUC (average precision) | **0.83513** |
-| **OOF macro-F₂ @ exact threshold 0.412** | **0.78124** |
-| OOF macro-F₂ @ naive 0.5 | 0.76126 |
-| F₂ legitimate (class 0) | 0.83010 |
-| F₂ cheater (class 1) | 0.73238 |
-| Accuracy / precision / recall at the operating point | 0.7955 / 0.6935 / 0.7428 |
+| OOF ROC-AUC | **0.89313** |
+| OOF PR-AUC (average precision) | **0.83529** |
+| **OOF macro-F₂ @ exact threshold 0.395** | **0.78138** |
+| OOF macro-F₂ @ naive 0.5 | 0.75700 |
+| F₂ legitimate (class 0) | 0.80020 |
+| F₂ cheater (class 1) | 0.76255 |
+| Accuracy / precision / recall at the operating point | 0.7865 / 0.6626 / 0.7924 |
 
-Stack weights: `lgbm_variant` 1, `xgb` 1, `cat` 1, `lgbm_st` 2 (probability-space blend). Feature set: 18 columns.
-Final refit over **7 seeds** per member. Semi-supervised member: 90,816 labelled + 5,728 pseudo-labelled = 96,544 rows.
+Stack weights: `xgb` 1, `cat` 1, `focal_a35` 1, `focal_a50` 1, `lgbm_st` 2 (probability-space blend). Feature set: 18
+columns. Final refit over **7 seeds** per member. Semi-supervised member: 90,816 labelled + 5,728 pseudo-labelled =
+96,544 rows.
+
+The blend trades precision for recall relative to the previous 4-member stack (0.6626/0.7924 vs 0.6935/0.7428) — the
+focal members pull the operating point toward catching cheaters, which is what F₂ rewards. Macro-F₂ gain: **+0.00014**.
 
 Three stack candidates were compared on OOF before choosing (AUC / max macro-F₂): primary weights in rank space
-0.89299 / 0.78120, **primary in probability space 0.89306 / 0.78124 (adopted)**, split-averaged in rank space
-0.89298 / 0.78103, split-averaged in probability space 0.89305 / 0.78119.
+0.89304 / 0.78114, **primary in probability space 0.89313 / 0.78138 (adopted)**, split-averaged in rank space
+0.89303 / 0.78115, split-averaged in probability space 0.89308 / 0.78121. The member set came from the hill-climb and
+was not assumed: `focal_a35` and `focal_a50` each earn weight in two of the three fold splits.
 
-Threshold: the region within 0.001 macro-F₂ of the maximum spans **0.370–0.420** (width 0.050); the exact argmax 0.4119
-is used. Test predictions are 37.38 % positive versus 37.42 % OOF.
+Threshold: the region within 0.001 macro-F₂ of the maximum spans **0.386–0.426** (width 0.040); the exact argmax 0.3953
+is used. Test predictions are 41.48 % positive versus 41.77 % OOF.
 
 > Threshold calibration alone is worth **+0.020 macro-F₂** over naive 0.5 — the cheapest score in this competition.
 
@@ -172,6 +184,7 @@ is used. Test predictions are 37.38 % positive versus 37.42 % OOF.
 | 2026-11-13 | `Deliverable/submission.csv` | `8cacf3e` | 0.78124 | feature selection + self-training + exact threshold |
 | 2026-11-14 | `Deliverable/submission.csv` | `1393465` | 0.78008 | plateau-centre threshold 0.394 — superseded |
 | 2026-11-14 | `Deliverable/submission.csv` | `c9fd5c9` | 0.78124 | OOF-selected stack (primary 1:1:1:2, probability space), argmax threshold 0.412, 7-seed refit |
+| 2026-11-14 | `Deliverable/submission.csv` | `PENDING` | 0.78138 | focal-loss members added (exact objective), 5-member stack, argmax threshold 0.395, 7-seed refit |
 
 Convention: every time a submission is produced, add a row with the **commit that contains that exact file**
 (`git log --oneline -- Deliverable/submission.csv`) so any leaderboard score traces back to code + data.
@@ -181,8 +194,10 @@ Convention: every time a submission is produced, add a row with the **commit tha
 Feature engineering (ratios, products), MLPs, kNN features, linear trees, additive-only models, deeper/wider boosters,
 14-config parameter search, label-noise cleaning, class weighting, F₂-objective stacking, every form of data
 augmentation (rows 25–28), averaging stack weights across fold splits (row 30 — the hill-climb is already stable: all
-three splits returned 1:1:1:2, and the average is 0.00005 worse), and moving the threshold off the argmax to the
-plateau centre (row 32, −0.0008). All measured, all ≤ 0 gains.
+three splits returned 1:1:1:2, and the average is 0.00005 worse), moving the threshold off the argmax to the plateau
+centre (row 32, −0.0008), GOSS sampling, DART boosting, a 60-config random search on both feature sets (rows 33, 34,
+38), and focal loss used as a replacement for the main model rather than as a stack member. All measured, all ≤ 0 gains
+on their own. The only post-literature change that survived is focal loss **as a stack member** (row 36).
 
 ### Literature check (what was read, and what it changed)
 
@@ -196,7 +211,7 @@ closed, and to check the ceiling estimate against published practice.
 | Where does the anti-cheat signal live? | DeL/CNN on interaction time series (Machine Learning, 2021: 99.2 % / 98.9 %); XGUARDIAN, USENIX Security 2026 (90.7 % recall @ 4.1 % FPR from 3.07 M aiming operations); AimDetect (DSN 2017) | Every >90 % result uses **input-level event data**: mouse trajectories, aim operations, per-match telemetry. AimDetect's key features are *performance-vs-skill inconsistency*, which needs within-match data | Our 31 columns are per-player aggregates — the regime those papers avoid. The 0.78 is what aggregate-only detection buys |
 | Is the threshold optimal? | Lipton, Elkan & Naryanaswamy 2014 (optimal calibrated F₁ threshold = F₁*/2, generalised to F_β); "Thresholding Classifiers to Maximize F1" (arXiv 1402.1892) | Empirical argmax thresholds suffer a **winner's curse**; the plug-in value from the achievable F-score is the lower-variance choice | Explains row 32 exactly: our argmax is optimistically biased, but it is the number that must be reported |
 | Does self-training help? | "Revisiting Self-Training" (arXiv 2302.14013); CAST (arXiv 2310.06380) | Gains are large at 500–3 000 labels and shrink to ~0 beyond ~10 k; unregularised self-training degrades after ~3 rounds (confirmation bias) | Consistent with row 16 (+0.0001 at 90 k labels); stop at 2 rounds |
-| Any untried loss? | Class-balanced losses for GBDT (Neurocomputing 2025; `ClassbalancedLoss4GBDT`) | Class-balanced/focal losses help under **severe** imbalance | 35/65 split, and row 19 (class weights) already showed nothing |
+| Any untried loss? | Class-balanced losses for GBDT (Neurocomputing 2025); focal loss (Lin et al. 2017) | Class-balanced/focal losses help under **severe** imbalance, and need exact derivatives for GBDT | Tested properly (§3.3, row 36): focal *alone* is the best single model here (0.78076) and adds +0.00014 to the stack. Mild imbalance (35/65) meant the earlier class-weight test found nothing, but the loss *shape* still mattered |
 
 **Rule of thumb learned the hard way:** a change that only claims to improve *robustness* still has to be paid for with
 the number you actually report. Both "principled" variants above were reverted after measurement.
