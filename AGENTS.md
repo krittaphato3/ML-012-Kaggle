@@ -184,7 +184,7 @@ is used. Test predictions are 41.48 % positive versus 41.77 % OOF.
 | 2026-11-13 | `Deliverable/submission.csv` | `8cacf3e` | 0.78124 | feature selection + self-training + exact threshold |
 | 2026-11-14 | `Deliverable/submission.csv` | `1393465` | 0.78008 | plateau-centre threshold 0.394 — superseded |
 | 2026-11-14 | `Deliverable/submission.csv` | `c9fd5c9` | 0.78124 | OOF-selected stack (primary 1:1:1:2, probability space), argmax threshold 0.412, 7-seed refit |
-| 2026-11-14 | `Deliverable/submission.csv` | `PENDING` | 0.78138 | focal-loss members added (exact objective), 5-member stack, argmax threshold 0.395, 7-seed refit |
+| 2026-11-14 | `Deliverable/submission.csv` | `98662a2` | 0.78138 | focal-loss members added (exact objective), 5-member stack, argmax threshold 0.395, 7-seed refit |
 
 Convention: every time a submission is produced, add a row with the **commit that contains that exact file**
 (`git log --oneline -- Deliverable/submission.csv`) so any leaderboard score traces back to code + data.
