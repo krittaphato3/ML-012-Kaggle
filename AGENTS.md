@@ -164,6 +164,7 @@ Test predictions are 39.67 % positive versus 39.92 % OOF.
 |---|---|---|---|---|
 | 2026-11-13 | `Deliverable/submission.csv` | `dcba30f` | 0.78122 | first full run (30 features, 4-member stack) |
 | 2026-11-13 | `Deliverable/submission.csv` | `8cacf3e` | 0.78124 | feature selection + self-training + exact threshold |
+| 2026-11-14 | `Deliverable/submission.csv` | `1393465` | 0.78008 | plateau-centre threshold 0.394, weights averaged over 3 fold splits, 7-seed refit |
 
 Convention: every time a submission is produced, add a row with the **commit that contains that exact file**
 (`git log --oneline -- Deliverable/submission.csv`) so any leaderboard score traces back to code + data.
