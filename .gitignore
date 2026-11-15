@@ -17,3 +17,6 @@ scratch/
 catboost_info/
 tmp*_kernels/
 tmp*.json
+
+# Task 5 raw data (downloaded from Kaggle, never committed)
+task5/*.csv
