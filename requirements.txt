@@ -1,0 +1,30 @@
+# CPE342 Player Intelligence System - dependencies for task1-task5
+# Python 3.13:  pip install -r requirements.txt
+# macOS only: LightGBM and XGBoost also need OpenMP (brew install libomp)
+
+# Core (task1-task5)
+numpy==2.5.4
+pandas==3.1.1
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# Gradient boosting (task1-task3)
+lightgbm==4.7.0
+xgboost==3.4.1
+catboost==1.2.10
+
+# Deep learning (task4; needs an NVIDIA GPU / CUDA, e.g. Google Colab)
+torch==2.14.1
+timm==1.0.31
+albumentations==2.0.8
+opencv-python-headless
+tqdm==4.70.1
+
+# Notebooks
+jupyterlab==4.6.6
+ipykernel==7.4.0
+nbformat==5.11.1
+nbclient==0.11.0
+nbconvert==7.17.2
